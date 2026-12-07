@@ -1,0 +1,674 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Milo &amp; the Lantern of Rain — a point &amp; click tale</title>
+<style>
+  :root{
+    --ink:#2b2118; --parchment:#f7ead0; --gold:#e8a94c; --teal:#2f6f6a;
+    --night:#1d2b45; --dusk:#5b4a7a;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  html,body{height:100%;}
+  body{
+    background:radial-gradient(1200px 700px at 50% -10%, #3a3f66 0%, #232742 55%, #171a2e 100%);
+    font-family:Georgia,'Times New Roman',serif; color:var(--ink);
+    display:flex; align-items:center; justify-content:center; min-height:100vh; padding:14px;
+  }
+  #game{
+    width:min(980px,100%); background:#10142a; border:3px solid #6b5636; border-radius:14px;
+    overflow:hidden; box-shadow:0 24px 60px rgba(0,0,0,.6), 0 0 0 6px #2c2417;
+    user-select:none;
+  }
+  /* ---------- header ---------- */
+  header{
+    display:flex; align-items:center; justify-content:space-between; gap:10px;
+    padding:10px 16px; background:linear-gradient(180deg,#3b2f22,#2a2118); color:#f3e2b8;
+  }
+  header h1{font-size:20px; letter-spacing:.5px; font-weight:700;}
+  header h1 span{color:var(--gold);}
+  #objective{font-size:13px; font-style:italic; opacity:.9; text-align:right; max-width:46%;}
+  .topbtns{display:flex; gap:8px;}
+  .tbtn{
+    background:#4a3a26; color:#f3e2b8; border:1px solid #8a6f45; border-radius:8px;
+    padding:6px 10px; font-family:inherit; font-size:13px; cursor:pointer;
+  }
+  .tbtn:hover{background:#5d4a30;}
+  /* ---------- scene ---------- */
+  #scene{
+    position:relative; width:100%; aspect-ratio:980/560; overflow:hidden;
+    background:linear-gradient(180deg,#4a3a6e 0%,#7a5a8c 34%,#c98a6b 62%,#3d2f4d 100%);
+    cursor:default;
+  }
+  #scene svg{position:absolute; inset:0; width:100%; height:100%; display:block;}
+  #rain{position:absolute; inset:0; width:100%; height:100%; pointer-events:none;}
+  .hotspot{
+    position:absolute; border:2px dashed rgba(255,236,170,.0); border-radius:12px;
+    background:rgba(255,220,130,0); cursor:pointer; transition:all .18s ease;
+    display:flex; align-items:flex-end; justify-content:center;
+  }
+  .hotspot .tag{
+    opacity:0; transform:translateY(4px); transition:all .18s ease;
+    background:rgba(20,16,30,.85); color:#ffe9b0; font-size:13px; padding:3px 9px;
+    border-radius:20px; border:1px solid rgba(255,220,130,.5); white-space:nowrap;
+    margin-bottom:6px; pointer-events:none; font-style:italic;
+  }
+  .hotspot::after{
+    content:"✦"; position:absolute; top:2px; right:6px; color:#ffe9b0; font-size:15px;
+    text-shadow:0 0 8px #ffd76a, 0 0 2px #ffd76a; opacity:.55; animation:twinkle 2.2s infinite;
+    pointer-events:none;
+  }
+  @keyframes twinkle{0%,100%{opacity:.25; transform:scale(.85);}50%{opacity:.95; transform:scale(1.15);}}
+  .hotspot:hover,.hotspot:focus-visible{
+    border-color:rgba(255,236,170,.95); background:rgba(255,220,130,.14);
+    box-shadow:0 0 22px rgba(255,210,110,.55), inset 0 0 18px rgba(255,210,110,.25); outline:none;
+  }
+  .hotspot:hover .tag,.hotspot:focus-visible .tag{opacity:1; transform:translateY(0);}
+  .hotspot.used{opacity:.55;}
+  .hotspot.used::after{content:"✓"; color:#bfe8a8;}
+  /* fireflies */
+  .fly{position:absolute; width:6px; height:6px; border-radius:50%; background:#ffe98a;
+    box-shadow:0 0 12px 3px rgba(255,230,120,.8); pointer-events:none; opacity:0;}
+  .fly.on{opacity:1; animation:drift 7s ease-in-out infinite alternate;}
+  @keyframes drift{from{transform:translate(0,0);}to{transform:translate(26px,-34px);}}
+  /* lantern glow when lit */
+  #lanternGlow{position:absolute; width:340px; height:340px; left:56%; top:8%;
+    background:radial-gradient(circle, rgba(255,190,90,.55) 0%, rgba(255,170,60,.22) 40%, transparent 70%);
+    border-radius:50%; pointer-events:none; opacity:0; transition:opacity 1.2s ease;}
+  #lanternGlow.on{opacity:1;}
+  /* ---------- dialogue ---------- */
+  #dialogue{
+    min-height:64px; background:linear-gradient(180deg,#fbf2dc,#f3e3bd); border-top:3px solid #6b5636;
+    padding:12px 18px; display:flex; gap:14px; align-items:flex-start;
+  }
+  #speaker{
+    flex:0 0 auto; width:52px; height:52px; border-radius:50%; border:2px solid #8a6f45;
+    background:radial-gradient(circle at 35% 30%, #ffb066, #e07f2e 70%);
+    display:flex; align-items:center; justify-content:center; font-size:30px;
+  }
+  #dlgText{font-size:16.5px; line-height:1.45; padding-top:4px;}
+  #dlgText b{color:#7a4a12;}
+  #dlgName{font-size:12px; letter-spacing:1.5px; text-transform:uppercase; color:#8a6f45; font-weight:bold;}
+  /* ---------- inventory ---------- */
+  #invBar{
+    display:flex; align-items:center; gap:10px; padding:10px 16px;
+    background:linear-gradient(180deg,#2a2118,#1d1712); border-top:2px solid #6b5636;
+  }
+  #invLabel{color:#d8c08a; font-size:13px; letter-spacing:2px; text-transform:uppercase;}
+  #slots{display:flex; gap:10px;}
+  .slot{
+    width:64px; height:64px; border:2px solid #6b5636; border-radius:10px; background:#241c13;
+    display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1px;
+    cursor:pointer; color:#f3e2b8; font-size:11px; text-align:center; padding:2px;
+    transition:all .15s ease; position:relative;
+  }
+  .slot .ico{font-size:26px; line-height:1;}
+  .slot.empty{border-style:dashed; opacity:.45; cursor:default;}
+  .slot:hover:not(.empty){border-color:var(--gold);}
+  .slot.selected{border-color:#ffd76a; background:#4a3517; box-shadow:0 0 14px rgba(255,215,106,.7); transform:translateY(-3px);}
+  .slot .key{position:absolute; top:1px; left:5px; font-size:10px; color:#8a6f45;}
+  #hint{margin-left:auto; color:#a98f5f; font-size:12.5px; font-style:italic; max-width:34%; text-align:right;}
+  /* ---------- win overlay ---------- */
+  #winOverlay{
+    position:absolute; inset:0; display:none; align-items:center; justify-content:center;
+    background:rgba(16,12,30,.55); z-index:20; backdrop-filter:blur(2px);
+  }
+  #winOverlay.show{display:flex;}
+  #winCard{
+    background:linear-gradient(180deg,#fdf6e0,#f3dfae); border:3px solid var(--gold); border-radius:16px;
+    padding:28px 34px; text-align:center; max-width:520px; box-shadow:0 18px 50px rgba(0,0,0,.6);
+    animation:pop .5s ease;
+  }
+  @keyframes pop{from{transform:scale(.85); opacity:0;}to{transform:scale(1); opacity:1;}}
+  #winCard h2{font-size:28px; color:#7a4a12; margin-bottom:8px;}
+  #winCard p{font-size:16px; line-height:1.5; margin-bottom:6px;}
+  #winCard .stats{font-size:13px; color:#8a6f45; margin:10px 0 16px;}
+  #againBtn{
+    background:linear-gradient(180deg,#e8a94c,#c67f2a); color:#fff8e6; border:none; border-radius:10px;
+    padding:12px 26px; font-family:inherit; font-size:17px; font-weight:bold; cursor:pointer;
+    box-shadow:0 4px 0 #8a5a17;
+  }
+  #againBtn:hover{filter:brightness(1.08);}
+  #againBtn:active{transform:translateY(2px); box-shadow:0 2px 0 #8a5a17;}
+  #toast{
+    position:absolute; left:50%; bottom:14px; transform:translateX(-50%) translateY(20px);
+    background:rgba(20,16,30,.9); color:#ffe9b0; padding:8px 16px; border-radius:20px; font-size:14px;
+    opacity:0; transition:all .25s ease; pointer-events:none; z-index:15; border:1px solid rgba(255,220,130,.4);
+    white-space:nowrap;
+  }
+  #toast.show{opacity:1; transform:translateX(-50%) translateY(0);}
+  @media (max-width:640px){
+    header h1{font-size:16px;} #objective{display:none;} #hint{display:none;}
+    #dlgText{font-size:14.5px;} .slot{width:54px;height:54px;}
+  }
+</style>
+</head>
+<body>
+<div id="game">
+  <header>
+    <h1>🐾 Milo <span>&amp;</span> the Lantern of Rain</h1>
+    <div id="objective">Goal: light the garden lantern before the storm swallows the last light.</div>
+    <div class="topbtns">
+      <button class="tbtn" id="soundBtn" title="Toggle sound">🔊 Sound: on</button>
+      <button class="tbtn" id="restartBtn" title="Start over">↻ Restart</button>
+    </div>
+  </header>
+
+  <div id="scene" role="application" aria-label="Rainy garden scene">
+    <!-- ======== painted scene (inline SVG, original art) ======== -->
+    <svg viewBox="0 0 980 560" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <defs>
+        <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#3c3468"/><stop offset=".45" stop-color="#7a5a8c"/>
+          <stop offset=".75" stop-color="#c98a6b"/><stop offset="1" stop-color="#5d4a6e"/>
+        </linearGradient>
+        <linearGradient id="ground" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#4c5a3a"/><stop offset="1" stop-color="#2c3a26"/>
+        </linearGradient>
+        <radialGradient id="moonGlow" cx=".5" cy=".5" r=".5">
+          <stop offset="0" stop-color="#fff6d8" stop-opacity=".9"/>
+          <stop offset=".4" stop-color="#ffe9a8" stop-opacity=".35"/>
+          <stop offset="1" stop-color="#ffe9a8" stop-opacity="0"/>
+        </radialGradient>
+        <linearGradient id="wood" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0" stop-color="#6b4a2c"/><stop offset=".5" stop-color="#8a6238"/><stop offset="1" stop-color="#5d3f24"/>
+        </linearGradient>
+        <linearGradient id="stone" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#9a938a"/><stop offset="1" stop-color="#6e675f"/>
+        </linearGradient>
+      </defs>
+
+      <!-- sky, moon, clouds -->
+      <rect width="980" height="560" fill="url(#sky)"/>
+      <circle cx="830" cy="80" r="90" fill="url(#moonGlow)"/>
+      <circle cx="830" cy="80" r="34" fill="#fdf3cf"/>
+      <circle cx="818" cy="72" r="7" fill="#e8d9a8" opacity=".7"/>
+      <circle cx="840" cy="90" r="5" fill="#e8d9a8" opacity=".6"/>
+      <g fill="#5d4a7a" opacity=".55">
+        <ellipse cx="180" cy="70" rx="120" ry="22"/><ellipse cx="260" cy="55" rx="90" ry="18"/>
+        <ellipse cx="620" cy="110" rx="130" ry="20"/><ellipse cx="520" cy="95" rx="80" ry="16"/>
+      </g>
+      <!-- distant hills -->
+      <path d="M0 330 Q 180 260 360 315 T 980 300 V 560 H 0 Z" fill="#3a3f55" opacity=".8"/>
+      <path d="M0 360 Q 240 300 480 350 T 980 340 V 560 H 0 Z" fill="#333d4a" opacity=".85"/>
+
+      <!-- ground -->
+      <rect y="380" width="980" height="180" fill="url(#ground)"/>
+      <ellipse cx="490" cy="400" rx="520" ry="26" fill="#55663f" opacity=".7"/>
+      <!-- puddles -->
+      <ellipse cx="330" cy="500" rx="90" ry="12" fill="#7fa3c9" opacity=".5"/>
+      <ellipse cx="760" cy="520" rx="110" ry="13" fill="#7fa3c9" opacity=".45"/>
+      <ellipse cx="120" cy="530" rx="70" ry="10" fill="#7fa3c9" opacity=".4"/>
+
+      <!-- oak tree, right -->
+      <g>
+        <path d="M880 390 C 872 320 890 260 860 200 C 855 185 870 175 880 190 C 895 230 885 300 905 390 Z" fill="#4a3220"/>
+        <path d="M872 260 C 830 240 800 200 795 165 C 830 175 855 200 878 235 Z" fill="#4a3220"/>
+        <path d="M885 240 C 920 210 950 180 955 140 C 930 165 905 195 888 225 Z" fill="#4a3220"/>
+        <g fill="#3f5a2e">
+          <circle cx="800" cy="150" r="58"/><circle cx="870" cy="115" r="66"/><circle cx="940" cy="150" r="56"/>
+          <circle cx="840" cy="180" r="52"/><circle cx="910" cy="185" r="48"/>
+        </g>
+        <g fill="#4c6a36">
+          <circle cx="830" cy="130" r="34"/><circle cx="900" cy="120" r="30"/><circle cx="875" cy="165" r="28"/>
+        </g>
+        <!-- firefly jar hanging from branch -->
+        <line x1="795" y1="205" x2="795" y2="238" stroke="#8a6f45" stroke-width="2"/>
+        <g id="jarArt">
+          <rect x="778" y="238" width="34" height="42" rx="9" fill="#cfe8d8" opacity=".85" stroke="#7a8a7a" stroke-width="2"/>
+          <rect x="782" y="232" width="26" height="8" rx="3" fill="#8a6f45"/>
+          <circle cx="790" cy="258" r="4" fill="#ffe98a"/><circle cx="802" cy="268" r="3.5" fill="#ffe98a"/>
+        </g>
+      </g>
+
+      <!-- garden shed, left -->
+      <g id="shedArt">
+        <rect x="60" y="230" width="180" height="160" fill="url(#wood)" stroke="#3f2a16" stroke-width="3"/>
+        <path d="M40 235 L 150 165 L 260 235 Z" fill="#7a4a30" stroke="#3f2a16" stroke-width="3"/>
+        <path d="M40 235 L 150 165 L 260 235" fill="none" stroke="#a8764a" stroke-width="2" opacity=".5"/>
+        <rect x="118" y="285" width="64" height="105" fill="#5d3f24" stroke="#3f2a16" stroke-width="3" id="shedDoor"/>
+        <circle cx="172" cy="340" r="5" fill="#e8c87a" stroke="#3f2a16" stroke-width="2"/>
+        <rect x="76" y="250" width="34" height="30" fill="#ffe9a8" opacity=".55" stroke="#3f2a16" stroke-width="2"/>
+        <rect x="190" y="250" width="34" height="30" fill="#ffe9a8" opacity=".4" stroke="#3f2a16" stroke-width="2"/>
+        <!-- oil can revealed when shed opens -->
+        <g id="oilCanArt" opacity="0">
+          <rect x="132" y="330" width="36" height="34" rx="5" fill="#c94f3d" stroke="#7a2a1a" stroke-width="2"/>
+          <path d="M168 338 L 186 322" stroke="#c94f3d" stroke-width="6" stroke-linecap="round"/>
+          <rect x="140" y="318" width="20" height="12" rx="3" fill="#8a2a1a"/>
+        </g>
+      </g>
+
+      <!-- porch table with matchbox -->
+      <g>
+        <rect x="300" y="420" width="120" height="10" rx="3" fill="#7a5230" stroke="#4a3220" stroke-width="2"/>
+        <rect x="312" y="430" width="8" height="46" fill="#5d3f24"/><rect x="400" y="430" width="8" height="46" fill="#5d3f24"/>
+        <g id="matchboxArt">
+          <rect x="330" y="398" width="42" height="20" rx="3" fill="#b8452f" stroke="#7a2a1a" stroke-width="2"/>
+          <rect x="330" y="398" width="42" height="7" rx="3" fill="#e8c87a"/>
+          <rect x="344" y="392" width="4" height="10" fill="#f3e3bd" transform="rotate(18 346 397)"/>
+          <rect x="354" y="391" width="4" height="10" fill="#f3e3bd" transform="rotate(-14 356 396)"/>
+        </g>
+        <path d="M296 476 q 8 10 24 0 q 8 10 24 0 q 8 10 24 0 q 8 10 24 0" stroke="#2c3a26" stroke-width="3" fill="none"/>
+      </g>
+
+      <!-- stone lantern, centre-right -->
+      <g id="lanternArt">
+        <rect x="600" y="470" width="90" height="16" rx="3" fill="url(#stone)" stroke="#4a443c" stroke-width="2"/>
+        <rect x="615" y="430" width="60" height="42" rx="4" fill="url(#stone)" stroke="#4a443c" stroke-width="2"/>
+        <rect x="608" y="418" width="74" height="14" rx="3" fill="#8a8178" stroke="#4a443c" stroke-width="2"/>
+        <!-- fire chamber: dark until lit -->
+        <rect id="lanternWindow" x="628" y="438" width="34" height="26" rx="3" fill="#241d16" stroke="#4a443c" stroke-width="2"/>
+        <circle id="lanternFlame" cx="645" cy="452" r="0" fill="#ffcf5e"/>
+        <path d="M600 418 L 645 388 L 690 418 Z" fill="#7a7268" stroke="#4a443c" stroke-width="2"/>
+        <circle cx="645" cy="384" r="7" fill="#8a8178" stroke="#4a443c" stroke-width="2"/>
+        <path d="M622 486 q 6 8 12 0 q 6 8 12 0 q 6 8 12 0" stroke="#55663f" stroke-width="3" fill="none"/>
+      </g>
+
+      <!-- Milo the cat, sitting by the porch -->
+      <g id="miloArt">
+        <ellipse cx="480" cy="500" rx="52" ry="10" fill="#000" opacity=".25"/>
+        <!-- body -->
+        <path d="M448 500 C 440 452 452 424 480 420 C 508 424 520 452 512 500 Z" fill="#e07f2e" stroke="#a85a16" stroke-width="2"/>
+        <!-- tail curled -->
+        <path d="M512 492 C 540 490 552 470 544 452 C 540 442 528 444 530 454 C 533 468 524 478 508 480 Z" fill="#e07f2e" stroke="#a85a16" stroke-width="2"/>
+        <!-- head -->
+        <circle cx="480" cy="402" r="30" fill="#e07f2e" stroke="#a85a16" stroke-width="2"/>
+        <path d="M458 380 L 452 356 L 472 372 Z" fill="#e07f2e" stroke="#a85a16" stroke-width="2"/>
+        <path d="M502 380 L 508 356 L 488 372 Z" fill="#e07f2e" stroke="#a85a16" stroke-width="2"/>
+        <path d="M460 378 L 456 362 L 469 371 Z" fill="#f3b98a"/>
+        <path d="M500 378 L 504 362 L 491 371 Z" fill="#f3b98a"/>
+        <!-- stripes -->
+        <path d="M470 376 q 3 6 0 10 M 480 374 q 3 6 0 10 M 490 376 q 3 6 0 10" stroke="#a85a16" stroke-width="2" fill="none"/>
+        <!-- face -->
+        <circle cx="469" cy="400" r="4.5" fill="#2b2118"/><circle cx="491" cy="400" r="4.5" fill="#2b2118"/>
+        <circle cx="470.5" cy="398.5" r="1.5" fill="#fff"/><circle cx="492.5" cy="398.5" r="1.5" fill="#fff"/>
+        <path d="M477 410 L 483 410 L 480 414 Z" fill="#c96a6a"/>
+        <path d="M480 414 q -4 5 -9 3 M 480 414 q 4 5 9 3" stroke="#7a4a12" stroke-width="1.6" fill="none"/>
+        <!-- whiskers -->
+        <path d="M452 408 L 432 404 M 452 414 L 434 416 M 508 408 L 528 404 M 508 414 L 526 416" stroke="#f3e3bd" stroke-width="1.4"/>
+        <!-- chest patch -->
+        <path d="M468 432 Q 480 424 492 432 Q 492 448 480 452 Q 468 448 468 432" fill="#fbf2dc"/>
+        <!-- little red scarf -->
+        <path d="M452 428 Q 480 442 508 428 L 508 438 Q 480 452 452 438 Z" fill="#b8452f"/>
+        <path d="M496 438 L 512 470 L 500 474 L 488 442 Z" fill="#b8452f"/>
+      </g>
+
+      <!-- flowers -->
+      <g>
+        <g fill="#c96a8a"><circle cx="250" cy="470" r="5"/><circle cx="268" cy="482" r="5"/><circle cx="560" cy="505" r="5"/></g>
+        <g fill="#e8c87a"><circle cx="240" cy="490" r="5"/><circle cx="575" cy="490" r="5"/></g>
+        <g stroke="#3f5a2e" stroke-width="2"><line x1="250" y1="475" x2="250" y2="490"/><line x1="268" y1="487" x2="268" y2="500"/><line x1="560" y1="510" x2="560" y2="524"/></g>
+      </g>
+    </svg>
+
+    <canvas id="rain"></canvas>
+    <div id="lanternGlow"></div>
+    <div class="fly" id="fly1" style="left:620px;top:330px;"></div>
+    <div class="fly" id="fly2" style="left:690px;top:300px;"></div>
+    <div class="fly" id="fly3" style="left:560px;top:360px;"></div>
+    <div class="fly" id="fly4" style="left:730px;top:350px;"></div>
+    <div class="fly" id="fly5" style="left:640px;top:280px;"></div>
+
+    <!-- hotspots -->
+    <button class="hotspot" id="hsMilo"    style="left:44%; top:64%; width:11%; height:26%;" data-hs="milo"    aria-label="Milo the cat"><span class="tag">Milo the cat</span></button>
+    <button class="hotspot" id="hsLantern" style="left:60%; top:62%; width:11%; height:26%;" data-hs="lantern" aria-label="Stone lantern"><span class="tag">Old stone lantern</span></button>
+    <button class="hotspot" id="hsShed"    style="left:5%;  top:38%; width:20%; height:32%;" data-hs="shed"    aria-label="Garden shed"><span class="tag">Garden shed</span></button>
+    <button class="hotspot" id="hsTable"   style="left:30%; top:68%; width:14%; height:18%;" data-hs="table"   aria-label="Porch table"><span class="tag">Porch table</span></button>
+    <button class="hotspot" id="hsJar"     style="left:78%; top:36%; width:7%;  height:14%;" data-hs="jar"     aria-label="Firefly jar"><span class="tag">Firefly jar</span></button>
+
+    <div id="toast"></div>
+    <div id="winOverlay">
+      <div id="winCard">
+        <h2>✨ The lantern is lit! ✨</h2>
+        <p>Warm gold spills across the garden. The fireflies spiral home through the rain,
+           and Milo curls up beside the lantern, purring like a little kettle.</p>
+        <p><b>You did it — the garden is safe tonight.</b></p>
+        <div class="stats" id="winStats"></div>
+        <button id="againBtn">↻ Play again</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="dialogue">
+    <div id="speaker">🐱</div>
+    <div>
+      <div id="dlgName">Milo</div>
+      <div id="dlgText"><b>Milo:</b> “Mrrp! The old lantern's gone dark, and the fireflies can't find their way home in this rain. Can you help me light it?”</div>
+    </div>
+  </div>
+
+  <div id="invBar">
+    <span id="invLabel">🎒 Satchel</span>
+    <div id="slots"></div>
+    <div id="hint">Click an item to pick it up, then click where to use it. Keys 1–4 select items, Esc cancels.</div>
+  </div>
+</div>
+
+<script>
+"use strict";
+/* ================================================================
+   Milo & the Lantern of Rain — original point & click game
+   Single file, no network, no external assets. WebAudio only.
+   ================================================================ */
+const $ = id => document.getElementById(id);
+const state = {
+  started: Date.now(), clicks: 0,
+  hasKey: true, hasMatch: false, hasOil: false,
+  shedOpen: false, lanternOiled: false, lanternLit: false,
+  jarOpen: false, talked: 0, won: false, muted: false,
+  selected: null   // inventory id or null
+};
+
+const ITEMS = {
+  key:   { name:"Brass Key",  ico:"🔑", desc:"A small brass key, warm from Milo's pocket." },
+  match: { name:"Matchbox",   ico:"🔥", desc:"A box of long matches, still dry under the porch roof." },
+  oil:   { name:"Oil Can",    ico:"🛢️", desc:"A little red oil can, half full of lamp oil." },
+};
+
+/* ---------------- sound (WebAudio, synthesized) ---------------- */
+let actx = null;
+function audio(){
+  if (state.muted) return null;
+  try{
+    if(!actx) actx = new (window.AudioContext||window.webkitAudioContext)();
+    if(actx.state === "suspended") actx.resume();
+    return actx;
+  }catch(e){ return null; }
+}
+function tone(freq, dur, type, vol, when){
+  const c = audio(); if(!c) return;
+  const o = c.createOscillator(), g = c.createGain();
+  o.type = type||"sine"; o.frequency.value = freq;
+  g.gain.setValueAtTime(vol||.12, c.currentTime + (when||0));
+  g.gain.exponentialRampToValueAtTime(.0001, c.currentTime + (when||0) + dur);
+  o.connect(g).connect(c.destination);
+  o.start(c.currentTime + (when||0)); o.stop(c.currentTime + (when||0) + dur + .05);
+}
+const sfx = {
+  click(){ tone(660,.07,"triangle",.06); },
+  pickup(){ tone(523,.12,"sine",.12); tone(784,.18,"sine",.12,.09); },
+  unlock(){ tone(392,.1,"square",.05); tone(587,.16,"square",.05,.1); },
+  pour(){ tone(300,.3,"sawtooth",.03); tone(240,.3,"sawtooth",.03,.12); },
+  strike(){ tone(1200,.05,"sawtooth",.06); tone(880,.05,"sawtooth",.05,.05); },
+  win(){ [523,659,784,1047,1319].forEach((f,i)=>tone(f,.35,"sine",.12,i*.13)); },
+  meow(){ const c=audio(); if(!c) return;
+    const o=c.createOscillator(), g=c.createGain();
+    o.type="sine"; o.frequency.setValueAtTime(520,c.currentTime);
+    o.frequency.linearRampToValueAtTime(780,c.currentTime+.18);
+    o.frequency.linearRampToValueAtTime(420,c.currentTime+.42);
+    g.gain.setValueAtTime(.09,c.currentTime); g.gain.exponentialRampToValueAtTime(.0001,c.currentTime+.45);
+    o.connect(g).connect(c.destination); o.start(); o.stop(c.currentTime+.5); }
+};
+/* soft rain loop */
+let rainNodes = null;
+function startRain(){
+  const c = audio(); if(!c || rainNodes) return;
+  const len = c.sampleRate * 2, buf = c.createBuffer(1, len, c.sampleRate), d = buf.getChannelData(0);
+  for(let i=0;i<len;i++) d[i] = Math.random()*2-1;
+  const src = c.createBufferSource(); src.buffer = buf; src.loop = true;
+  const f = c.createBiquadFilter(); f.type="lowpass"; f.frequency.value = 900;
+  const g = c.createGain(); g.gain.value = .035;
+  src.connect(f).connect(g).connect(c.destination); src.start();
+  rainNodes = {src,g};
+}
+document.addEventListener("pointerdown", startRain, {once:true});
+
+/* ---------------- dialogue / toast ---------------- */
+function say(name, text){
+  $("dlgName").textContent = name;
+  $("dlgText").innerHTML = "<b>" + name + ":</b> “" + text + "”";
+}
+function narrate(text){
+  $("dlgName").textContent = "—";
+  $("dlgText").textContent = text;
+}
+let toastTimer = null;
+function toast(msg){
+  const t = $("toast"); t.textContent = msg; t.classList.add("show");
+  clearTimeout(toastTimer); toastTimer = setTimeout(()=>t.classList.remove("show"), 2200);
+}
+
+/* ---------------- inventory ---------------- */
+function invList(){
+  const list = [];
+  if(state.hasKey) list.push("key");
+  if(state.hasMatch) list.push("match");
+  if(state.hasOil) list.push("oil");
+  return list;
+}
+function renderInv(){
+  const box = $("slots"); box.innerHTML = "";
+  const list = invList();
+  for(let i=0;i<4;i++){
+    const s = document.createElement("div");
+    s.className = "slot" + (i>=list.length ? " empty" : "") + (list[i] && state.selected===list[i] ? " selected" : "");
+    if(list[i]){
+      const it = ITEMS[list[i]];
+      s.innerHTML = '<span class="key">'+(i+1)+'</span><span class="ico">'+it.ico+'</span><span>'+it.name+'</span>';
+      s.title = it.desc + " — click to select, then click where to use it.";
+      s.tabIndex = 0;
+      s.addEventListener("click", ()=>selectItem(list[i]));
+      s.addEventListener("keydown", e=>{ if(e.key==="Enter"||e.key===" "){ e.preventDefault(); selectItem(list[i]); }});
+    } else {
+      s.innerHTML = '<span class="ico" style="opacity:.35">·</span>';
+    }
+    box.appendChild(s);
+  }
+}
+function selectItem(id){
+  if(state.won) return;
+  state.selected = (state.selected===id) ? null : id;
+  sfx.click();
+  if(state.selected) toast("Using: " + ITEMS[id].name + " — now click where to use it.");
+  renderInv();
+}
+
+/* ---------------- hotspot logic ---------------- */
+const MILO_LINES = [
+  "The shed door sticks something awful. Grandma kept the oil can in there — and I think this key fits it.",
+  "The lantern's wick is dry as a bone. Oil first, then a match, or the flame won't catch.",
+  "When the lantern glows, the fireflies will come home. I can feel it in my whiskers.",
+  "Mrrp! You're doing wonderfully. Oil, then match — that's the whole secret."
+];
+function onHotspot(hs){
+  if(state.won) return;
+  state.clicks++;
+  const used = state.selected;
+  state.selected = null; renderInv();
+
+  if(hs==="milo"){
+    sfx.meow();
+    say("Milo", MILO_LINES[state.talked % MILO_LINES.length]); state.talked++;
+    return;
+  }
+  if(hs==="jar"){
+    if(!state.jarOpen){
+      state.jarOpen = true; sfx.pickup();
+      say("Milo","Oh! You opened the firefly jar — look, one little light is dancing already. It says the lantern is the way home.");
+      document.querySelectorAll(".fly").forEach((f,i)=>{ if(i<2) f.classList.add("on"); });
+    } else {
+      say("Milo","The fireflies are waiting for the lantern's glow. They'll come home when it's lit.");
+    }
+    return;
+  }
+  if(hs==="table"){
+    if(!state.hasMatch){
+      state.hasMatch = true; sfx.pickup();
+      $("matchboxArt").style.opacity = "0";
+      $("hsTable").classList.add("used");
+      say("Milo","A box of matches! Still dry under the roof — good. Now we need oil for the wick.");
+      toast("Picked up: Matchbox 🔥");
+    } else {
+      narrate("The porch table is empty now, except for a ring where the matchbox sat.");
+    }
+    return;
+  }
+  if(hs==="shed"){
+    if(!state.shedOpen){
+      if(used==="key"){
+        state.shedOpen = true; sfx.unlock();
+        $("shedDoor").setAttribute("fill","#3a2812");
+        $("oilCanArt").setAttribute("opacity","1");
+        say("Milo","Click! It opened! There's the little red oil can, right where Grandma left it. Take it!");
+        toast("The shed is open — an oil can is inside.");
+      } else if(used){
+        say("Milo","That won't open the shed. It needs the brass key, I think.");
+      } else {
+        say("Milo","The shed door is locked tight, and something rattles inside when the wind shakes it. The key should fit.");
+      }
+      return;
+    }
+    // shed open: oil can inside
+    if(!state.hasOil){
+      state.hasOil = true; sfx.pickup();
+      $("oilCanArt").setAttribute("opacity","0");
+      $("hsShed").classList.add("used");
+      say("Milo","The oil can! Now pour it into the lantern, then strike a match.");
+      toast("Picked up: Oil Can 🛢️");
+    } else {
+      narrate("The shed is open and empty — cobwebs, a coiled rope, and the smell of rain.");
+    }
+    return;
+  }
+  if(hs==="lantern"){
+    if(state.lanternLit){ narrate("The lantern burns warm and steady. Fireflies are already circling it."); return; }
+    if(used==="oil"){
+      if(state.lanternOiled){ say("Milo","It's already oiled and ready. Now a match!"); return; }
+      state.lanternOiled = true; sfx.pour();
+      say("Milo","Glug glug… the wick drinks it up. Now strike a match — gently!");
+      toast("The lantern is oiled.");
+      return;
+    }
+    if(used==="match"){
+      if(!state.lanternOiled){ say("Milo","Not yet! The wick is dry — a match would just fizzle. Oil first."); return; }
+      lightLantern(); return;
+    }
+    if(used==="key"){ say("Milo","The lantern has no keyhole, silly. It needs oil, then a flame."); return; }
+    if(!state.lanternOiled) say("Milo","The old stone lantern is dark and cold. Its wick is dry — it needs oil before any flame will catch.");
+    else say("Milo","The wick is oiled and waiting. Strike a match and light it!");
+    return;
+  }
+  renderInv();
+}
+
+function lightLantern(){
+  state.lanternLit = true; state.won = true;
+  sfx.strike(); setTimeout(()=>sfx.win(), 250);
+  $("lanternWindow").setAttribute("fill","#ffcf5e");
+  $("lanternFlame").setAttribute("r","9");
+  $("lanternGlow").classList.add("on");
+  document.querySelectorAll(".fly").forEach(f=>f.classList.add("on"));
+  say("Milo","It's lit! It's really lit! Look — the fireflies are coming home!");
+  const secs = Math.round((Date.now()-state.started)/1000);
+  $("winStats").textContent = "Solved in " + state.clicks + " clicks · " + secs + " seconds · Milo approves.";
+  setTimeout(()=>{ $("winOverlay").classList.add("show"); }, 900);
+}
+
+/* ---------------- rain (canvas) ---------------- */
+const cv = $("rain"), ctx = cv.getContext("2d");
+let drops = [];
+function sizeRain(){
+  const r = $("scene").getBoundingClientRect();
+  cv.width = r.width; cv.height = r.height;
+  drops = Array.from({length: 90}, ()=>({
+    x: Math.random()*cv.width, y: Math.random()*cv.height,
+    l: 10+Math.random()*14, s: 5+Math.random()*5
+  }));
+}
+function drawRain(){
+  ctx.clearRect(0,0,cv.width,cv.height);
+  ctx.strokeStyle = "rgba(200,220,255,.35)"; ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  for(const d of drops){
+    ctx.moveTo(d.x,d.y); ctx.lineTo(d.x-2, d.y+d.l);
+    d.y += d.s; d.x -= .6;
+    if(d.y > cv.height){ d.y = -20; d.x = Math.random()*(cv.width+40); }
+  }
+  ctx.stroke();
+  requestAnimationFrame(drawRain);
+}
+
+/* ---------------- wiring ---------------- */
+document.querySelectorAll(".hotspot").forEach(b=>{
+  b.addEventListener("click", ()=>{ sfx.click(); onHotspot(b.dataset.hs); renderInv(); });
+});
+function restart(){
+  Object.assign(state, { clicks:0, hasMatch:false, hasOil:false, shedOpen:false,
+    lanternOiled:false, lanternLit:false, jarOpen:false, talked:0, won:false, selected:null, started:Date.now() });
+  $("matchboxArt").style.opacity = "1";
+  $("oilCanArt").setAttribute("opacity","0");
+  $("shedDoor").setAttribute("fill","#5d3f24");
+  $("lanternWindow").setAttribute("fill","#241d16");
+  $("lanternFlame").setAttribute("r","0");
+  $("lanternGlow").classList.remove("on");
+  document.querySelectorAll(".fly").forEach(f=>f.classList.remove("on"));
+  document.querySelectorAll(".hotspot").forEach(h=>h.classList.remove("used"));
+  $("winOverlay").classList.remove("show");
+  say("Milo","Mrrp! The old lantern's gone dark, and the fireflies can't find their way home in this rain. Can you help me light it?");
+  renderInv();
+}
+$("restartBtn").addEventListener("click", restart);
+$("againBtn").addEventListener("click", restart);
+$("soundBtn").addEventListener("click", ()=>{
+  state.muted = !state.muted;
+  $("soundBtn").textContent = state.muted ? "🔇 Sound: off" : "🔊 Sound: on";
+  if(!state.muted) sfx.click();
+});
+document.addEventListener("keydown", e=>{
+  if(e.key==="Escape"){ state.selected=null; renderInv(); }
+  if(e.key==="r"||e.key==="R"){ restart(); }
+  const n = parseInt(e.key,10);
+  const list = invList();
+  if(n>=1 && n<=list.length) selectItem(list[n-1]);
+});
+window.addEventListener("resize", sizeRain);
+
+/* ---------------- test / screenshot helpers ----------------
+   ?shot=mid  -> pre-set mid-game state (matchbox picked up, shed open,
+                oil in satchel, lantern oiled) for screenshots
+   ?shot=win  -> pre-set the win state
+   ?selftest=1 -> auto-plays the full win path and writes the result
+                into document.title and #selftest (for headless checks) */
+function applyShot(kind){
+  if(kind==="mid"){
+    state.hasMatch = true; state.shedOpen = true; state.hasOil = true; state.lanternOiled = true;
+    $("matchboxArt").style.opacity = "0";
+    $("oilCanArt").setAttribute("opacity","0");
+    $("shedDoor").setAttribute("fill","#3a2812");
+    $("hsTable").classList.add("used"); $("hsShed").classList.add("used");
+    say("Milo","The wick is oiled and waiting. Strike a match and light it!");
+    toast("The lantern is oiled — use a match!");
+  }
+  if(kind==="win"){
+    state.hasMatch = true; state.hasOil = true; state.shedOpen = true; state.lanternOiled = true;
+    $("matchboxArt").style.opacity = "0";
+    lightLantern();
+    $("winOverlay").classList.add("show");
+  }
+}
+const params = new URLSearchParams(location.search);
+renderInv(); sizeRain(); drawRain();
+if(params.get("shot")) applyShot(params.get("shot"));
+if(params.get("selftest")==="1"){
+  const log = [];
+  const step = (name, fn) => { try{ fn(); log.push("OK " + name); }catch(e){ log.push("FAIL " + name + ": " + e.message); } };
+  setTimeout(()=>{
+    step("click table picks up matchbox", ()=>{ onHotspot("table"); if(!state.hasMatch) throw new Error("no match"); });
+    step("shed locked without key selected", ()=>{ onHotspot("shed"); if(state.shedOpen) throw new Error("opened w/o key"); });
+    step("key opens shed", ()=>{ state.selected="key"; onHotspot("shed"); if(!state.shedOpen) throw new Error("still shut"); });
+    step("take oil can", ()=>{ onHotspot("shed"); if(!state.hasOil) throw new Error("no oil"); });
+    step("match on dry lantern refused", ()=>{ const o=state.lanternOiled; state.lanternOiled=false; state.selected="match"; onHotspot("lantern"); if(state.lanternLit) throw new Error("lit dry"); state.lanternOiled=o; });
+    step("oil the lantern", ()=>{ state.selected="oil"; onHotspot("lantern"); if(!state.lanternOiled) throw new Error("not oiled"); });
+    step("match lights lantern = win", ()=>{ state.selected="match"; onHotspot("lantern"); if(!state.won) throw new Error("not won"); });
+    step("restart resets", ()=>{ restart(); if(state.won||state.hasMatch||state.hasOil||state.shedOpen) throw new Error("not reset"); });
+    const pass = log.every(l=>l.startsWith("OK"));
+    const div = document.createElement("div");
+    div.id = "selftest"; div.textContent = (pass ? "SELFTEST PASS" : "SELFTEST FAIL") + " | " + log.join(" | ");
+    document.body.appendChild(div);
+    document.title = div.textContent;
+  }, 300);
+}
+</script>
+</body>
+</html>
